@@ -1,0 +1,2072 @@
+<html>
+        <head>
+        <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+        </head>
+        <body>
+          <style>body
+          {overflow-x: hidden;
+            overflow-y: hidden;}
+            </style>
+            <script type="importmap">
+                {
+                    "imports": {
+                        "three": "../build/three.module.js",
+                        "three/addons/": "../jsm/"
+                    }
+                }
+            </script>
+            <script type="module">                
+                import * as THREE from 'three';                
+                import Stats from 'three/addons/libs/stats.module.js';
+                import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+                import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';      
+                import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+                import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+          
+      let opcion={
+        SROTAR: 1,
+        DERECHA: 2,
+        DERECHA2:3,
+        DERECHA3:4,
+        ATRAS: 5,  
+        ATRAS2: 6,
+        ATRAS3:7      
+      }
+      let option={
+        PAUSA:1,
+        PLAY:2
+      }
+      var puntos=0, linea=0, nivel=1
+    var comienza=false
+    var valor_dif
+    var pos_cam1=10, pos_cam2=90
+    var contadorx=90, contadorz=0
+    var signox=1, signoz=-1, signox2=-1
+    var play_pausa=option.PLAY
+    let estado=opcion.SROTAR
+    var velocidad = 10//mayor mas lento
+    var controlvel = 0//para asignar la velocidad actual
+    var auxvel = velocidad//guarda la velocidad actual para devolverla cuando se retire el dedo de la tecla
+    var sig1 = 2//distancia que avanza cada vez que se mueve
+    var altura = 24//desde donde caen las figuras
+    var x1 = 0//pos horizontal de la figura
+    var z1= 0//pos profundidad de la figura
+    var y1 = altura//pos vertical de la figura
+    var limite = -22//limite inferior hasta donde pueden caer
+    var limiteizq = 0//limite hasta donde se mueve en izq
+    var limiteder = 20//limite hasta donde se mueve en der
+    var almacenafig=getRandomInt(7)
+    let limitesx = new Array()
+    const groupsiguiente = new THREE.Group();//figura que vendra a continuacion
+    const groupquieto = new THREE.Group();//figuras que ya han caido
+    const newgame = new THREE.Group();//boton inicio de juego
+    const groupmov = new THREE.Group();//figuras que se encuentran cayendo
+    const grouppuntaje=new THREE.Group();//valor de puntaje
+    const groupnivel=new THREE.Group();//valor del nivel
+    const grouplineas=new THREE.Group();//valor de lineas
+    const groupdifuminado=new THREE.Group();//figura dif muestra donde caera figura
+    for (var d = 0; d<12; d++) {
+      limitesx[d] = []
+      for(var q=0; q<12; q++){
+        limitesx[d][q] = limite        
+      }     
+    }
+
+    const scene = new THREE.Scene();
+    const tex = new THREE.TextureLoader(); 
+    tex.load('texturas/deep-tetris.jpg', function( texture ) {
+      scene.background = texture
+}); 
+  
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth /
+    window.innerHeight, 10, 500);//ultimo parametro desde que tan lejos puede verse
+    camera.position.set(0, 0, 90);
+    camera.lookAt(new THREE.Vector3(0, 0, 0))
+    const renderer = new THREE.WebGLRenderer({ antialias:  true });
+    renderer.setPixelRatio(window.devicePixelRatio)
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true
+    document.body.appendChild(renderer.domElement);
+
+    const color = 0xffffff;
+    const intensity = 1;
+    const light = new THREE.DirectionalLight(color, intensity);
+    light.position.set(-1, 2, 4);
+    scene.add(light);
+
+    const ligh = new THREE.DirectionalLight(color, intensity);
+    ligh.position.set(-1, 2, -4);
+    scene.add(ligh);
+
+    const ligh1 = new THREE.DirectionalLight(color, intensity);
+    ligh1.position.set(-1, -2, -4);
+    scene.add(ligh1);
+
+    //const ligh2 = new THREE.DirectionalLight(color, intensity);
+    //ligh2.position.set(2, -2, 4);
+
+    scene.add(ligh1);
+    let colores = [0x0000FF, 0x008000, 0x800080, 0xFF0000, 0xFF8000, 0xFFFF00, 0xFF0080, 0x000000, 0x808080]
+    const geometry = new THREE.BoxGeometry(2,2,2);
+    const material = new THREE.MeshPhongMaterial({ color:  colores[1] });
+    const cil = new THREE.Mesh(geometry, material);
+
+    const geo = new THREE.BoxGeometry(80,50,2);
+    const geo2 = new THREE.BoxGeometry( 6,6,6 ); 
+    const texture = new THREE.TextureLoader().load('texturas/tetris.jpg' ); 
+    const texture2 = new THREE.TextureLoader().load('texturas/play2.png' );
+    const texture3 = new THREE.TextureLoader().load('texturas/nuevo_juego2.jpg' ) 
+    const loadd = new FontLoader()
+    loadd.load('fonts/star.json', function(font){
+      const geo3=new TextGeometry('Siguiente',{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const geo31=new TextGeometry('Lineas',{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const geo32=new TextGeometry('Puntaje',{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const geo33=new TextGeometry('Nivel',{
+        font:font,
+        size: 4,
+        height:4,
+      })
+
+      const textMesh = new THREE.Mesh(geo3,[
+     new THREE.MeshPhongMaterial({color:0x0000ff}),
+     new THREE.MeshPhongMaterial({color: 0x800000})
+      ])   
+      textMesh.castShadow=true
+      textMesh.position.set(-40,10,0)
+      scene.add(textMesh)
+
+      const textMesh2 = new THREE.Mesh(geo31,[
+     new THREE.MeshPhongMaterial({color:0x000000}),
+     new THREE.MeshPhongMaterial({color: 0x800000})
+      ])  
+      textMesh2.castShadow=true
+      textMesh2.position.set(25,0,0)
+      scene.add(textMesh2) 
+
+      const textMesh3 = new THREE.Mesh(geo32,[
+     new THREE.MeshPhongMaterial({color:0x000000}),
+     new THREE.MeshPhongMaterial({color: 0x800000})
+      ])  
+      textMesh3.castShadow=true
+      textMesh3.position.set(25,15,0)
+      scene.add(textMesh3) 
+
+      const textMesh4 = new THREE.Mesh(geo33,[
+     new THREE.MeshPhongMaterial({color:0x000000}),
+     new THREE.MeshPhongMaterial({color: 0x800000})
+      ])  
+      textMesh4.castShadow=true
+      textMesh4.position.set(25,-15,0)
+      scene.add(textMesh4) 
+     })
+
+    const materia = new THREE.MeshBasicMaterial( { map:texture } ); 
+    const materia2 = new THREE.MeshBasicMaterial( { map:texture2 } );
+    const materia3 = new THREE.MeshBasicMaterial( { map:texture3 } );
+
+    const nuevo_juego = new THREE.Mesh(geo, materia);//boton nuevo juego principal
+    const pausa= new THREE.Mesh(geo2, materia2);//boton pausa
+    const de_nuevo= new THREE.Mesh(geo2, materia3);//boton nuevo juego
+    
+    nuevo_juego.position.set(0,0,26)
+    nuevo_juego.userData['draggable'] = true
+    nuevo_juego.userData['name'] = 'nuevo_juego'
+    newgame.add(nuevo_juego)
+    scene.add(newgame)
+
+    pausa.position.set(-15,-8,0)
+    pausa.userData['draggable'] = true
+    pausa.userData['name'] = 'pausa'
+    //scene.add(pausa)
+
+    de_nuevo.position.set(-15,0,0)
+    de_nuevo.userData['draggable'] = true
+    de_nuevo.userData['name'] = 'de_nuevo'
+    //scene.add(de_nuevo)
+
+    const controls = new OrbitControls(camera,  renderer.domElement)
+    //controls.minDistance=1
+    //controls.maxDistance=70
+    controls.enableZoom = false
+    controls.enableRotate = false
+
+    const listener = new THREE.AudioListener();
+    camera.add( listener );
+    const sound = new THREE.Audio( listener );
+    const audioLoader = new THREE.AudioLoader();
+    const juego = new THREE.Audio( listener );
+    const desaparece = new THREE.Audio( listener );
+    audioLoader.load( 'audios/caida.mp3', function( buffer ) {
+	sound.setBuffer( buffer );
+	sound.setLoop(true);
+	sound.setVolume(0.2);
+	//sound.play();
+}); 
+audioLoader.load( 'audios/tetris.mp3', function( buffer ) {
+	juego.setBuffer( buffer );
+	juego.setLoop(true);
+	juego.setVolume(0.5);
+	//sound.play();
+}); 
+audioLoader.load( 'audios/desaparecer.mp3', function( buffer ) {
+	desaparece.setBuffer( buffer );
+	desaparece.setLoop(true);
+	desaparece.setVolume(0.2);
+	//sound.play();
+});   
+
+function puntaje(n){
+  const loadd = new FontLoader()
+  loadd.load('fonts/Cube.json', function(font){      
+      n=n.toString()
+      const ge=new TextGeometry(n,{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const textM = new THREE.Mesh(ge,[
+     new THREE.MeshPhongMaterial({color:0xff0000}),
+     new THREE.MeshPhongMaterial({color: 0x000000})
+      ])   
+      textM.castShadow=true
+      textM.position.set(30,8,0)
+      grouppuntaje.clear()
+      grouppuntaje.add(textM)
+      scene.add(grouppuntaje)
+     })
+    
+
+}
+function fila(n){
+  const loadd = new FontLoader()
+  loadd.load('fonts/Cube.json', function(font){      
+      n=n.toString()
+      const ge=new TextGeometry(n,{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const textM = new THREE.Mesh(ge,[
+     new THREE.MeshPhongMaterial({color:0xff0000}),
+     new THREE.MeshPhongMaterial({color: 0x000000})
+      ])   
+      textM.castShadow=true
+      textM.position.set(30,-7,0)
+      grouplineas.clear()
+      grouplineas.add(textM)
+      scene.add(grouplineas)
+     })
+    
+
+}
+function level(n){
+  const loadd = new FontLoader()
+  loadd.load('fonts/Cube.json', function(font){      
+      n=n.toString()
+      const ge=new TextGeometry(n,{
+        font:font,
+        size: 4,
+        height:4,
+      })
+      const textM = new THREE.Mesh(ge,[
+     new THREE.MeshPhongMaterial({color:0xff0000}),
+     new THREE.MeshPhongMaterial({color: 0x000000})
+      ])   
+      textM.castShadow=true
+      textM.position.set(30,-22,0)
+      groupnivel.clear()
+      groupnivel.add(textM)
+      scene.add(groupnivel)
+     })
+    
+
+}
+puntaje(puntos)
+fila(linea)
+level(nivel)
+
+    function getRandomInt(max   ) {
+      return Math.floor(Math.random() * max);
+    }
+    function barra(x1   , y1   ,z1 ,fuera ) {
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1, z1, colores[0]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[0]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 4, z1, colores[0]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 6, z1, colores[0]));        
+      }else{
+      if (x1 < limiteizq) {
+        x1 = limiteizq
+      }
+      if (x1 > 22) {
+        x1 = 22
+      }    
+      if (y1 <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[0]))
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[0]))
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[0]))
+        groupquieto.add(crearcubo3(x1, y1 + 6, z1, colores[0]))
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2 ] = y1 + 8
+      
+        elimina(x1/2,z1/2,4);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[0]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[0]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[0]));
+        groupmov.add(crearcubo3(x1, y1 + 6, z1, colores[0]));  
+        scene.add(groupmov)  
+
+        groupdifuminado.clear()
+        groupdifuminado.add(crearcubo3dif(x1, limitesx[x1/2][z1/2], z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1, limitesx[x1/2][z1/2] + 2, z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1, limitesx[x1/2][z1/2] + 4, z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1, limitesx[x1/2][z1/2] + 6, z1, colores[0]));
+        scene.add(groupdifuminado)
+    }
+  }
+    }
+    function barrad1(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 16) {//para que no sobrepase los limites del tablero
+        x1 = 16
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || y1 <= limitesx[(x1 + 2)/2][z1/2] || y1 <= limitesx[(x1 + 4)/2][z1/2] || y1 <= limitesx[(x1 + 6)/2][z1/2]) {    //para saber que a todo su largo no hay obstaculos
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[0]));//antes valor de z=1
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[0]));
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[0]));
+        groupquieto.add(crearcubo3(x1 + 6, y1, z1, colores[0]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 2
+        limitesx[(x1 + 6)/2][z1/2] = y1 + 2
+       
+        elimina(x1/2,z1/2,1); 
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[0]));//antes valor de z=1
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[0]));
+        groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[0]));
+        groupmov.add(crearcubo3(x1 + 6, y1, z1, colores[0]));
+        scene.add(groupmov);
+        valor_dif= mayor4(limitesx[x1/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2],limitesx[(x1+6)/2][z1/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[0]));//antes valor de z=1
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif, z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1 + 6, valor_dif, z1, colores[0]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function barrad1z(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {
+        x1 = limiteizq
+      }
+      if (x1 > 22) {
+        x1 = 22
+      }
+      if (z1 > 16) {//para que no sobrepase los limites del tablero
+        z1 = 16
+      }    
+      if (y1 <= limitesx[x1/2][z1/2]||y1 <= limitesx[x1/2][(z1+2)/2]||y1 <= limitesx[x1/2][(z1+4)/2]||y1 <= limitesx[x1/2][(z1+6)/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[0]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+2, colores[0]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+4, colores[0]));
+        groupquieto.add(crearcubo3(x1, y1, z1+6, colores[0]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2 ] = y1 + 2
+        limitesx[x1/2][(z1+2)/2 ] = y1 + 2
+        limitesx[x1/2][(z1+4)/2 ] = y1 + 2
+        limitesx[x1/2][(z1+6)/2 ] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[0]));
+        groupmov.add(crearcubo3(x1, y1 , z1+2, colores[0]));
+        groupmov.add(crearcubo3(x1, y1 , z1+4, colores[0]));
+        groupmov.add(crearcubo3(x1, y1, z1+6, colores[0]));
+        scene.add(groupmov); 
+        valor_dif=mayor4(limitesx[x1/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[x1/2][(z1+4)/2],limitesx[(x1)/2][(z1+6)/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif , z1+2, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif , z1+4, colores[0]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1+6, colores[0]));
+        scene.add(groupdifuminado); 
+    }
+  }
+      
+    function l(x1   , y1   ,z1 ,fuera ) {//L primera posicion
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 4, z1, colores[1]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[1]));
+        scene.add(groupsiguiente)
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 + 4) <= limitesx[(x1 + 2)/2][z1/2]) {//(y+2) por diferencia de alturas de la figura
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 6
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+        groupmov.clear()
+        groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[1]));
+        scene.add(groupmov);
+        valor_dif=mayor2(limitesx[x1/2][z1/2],limitesx[(x1+2)/2][z1/2]-4)
+        groupdifuminado.clear()
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif + 2, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif + 4, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif + 4, z1, colores[1]));
+        scene.add(groupdifuminado)
+    }
+  }
+
+    }
+    function ld1(x1   , y1   ,z1 ) {//L primera rotacion a la derecha
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 4)/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {//los tres casos son el largo de la fig
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//el 2 es por la altura de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+        groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[1]));
+        scene.add(groupmov);
+        valor_dif=mayor3(limitesx[x1/2][z1/2]-2,limitesx[(x1+2)/2][z1/2]-2,limitesx[(x1+4)/2][z1/2])
+      groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif + 2, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,valor_dif + 2, z1, colores[1]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function ld2(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || y1 <= limitesx[(x1 + 2)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[1]));
+        scene.add(groupmov);
+        valor_dif=mayor2(limitesx[x1/2][z1/2],limitesx[(x1+2)/2][z1/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 4, z1, colores[1]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function ld3(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || y1 <= limitesx[(x1 + 2)/2][z1/2] || y1 <= limitesx[(x1 + 4)/2][z1/2]) {//modificar y si la altura de la pieza al caer varia
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//el 2 es por la altura de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+        limitesx[(x1 + 4)/2][z1/2]= y1 + 2
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[1]));
+        scene.add(groupmov);
+        valor_dif= mayor3(limitesx[x1/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif , z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif  + 2, z1, colores[1]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function ld1z(x1   , y1   ,z1 ) {//L primera posicion solo barra y esta l lista en 3 posiciones
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1) <= limitesx[x1/2][(z1+2)/2]||y1 <= limitesx[x1/2][(z1+4)/2] || (y1) <= limitesx[(x1+2)/2][(z1+4)/2]) {//(y+2) por diferencia de alturas de la figura
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 2, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 4, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2
+        limitesx[x1/2][(z1+2)/2] = y1 + 2
+
+        limitesx[x1/2][(z1+4)/2] = y1 + 2
+        limitesx[(x1 + 2)/2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 2, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 4, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[1]));
+        scene.add(groupmov);
+        valor_dif=mayor4(limitesx[(x1)/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[(x1)/2][(z1+4)/2],limitesx[(x1+2)/2][(z1+4)/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+ 2, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+ 4, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+ 4, colores[1]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function ld2z(x1   , y1   ,z1) {//L primera posicion solo barra y esta l lista en 3 posiciones
+      
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+     
+      if (y1 <= limitesx[x1/2][z1/2] || (y1) <= limitesx[(x1+2)/2][(z1)/2]) {//(y+2) por diferencia de alturas de la figura
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1+ 2 , z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1+ 4 , z1, colores[1]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 6
+        limitesx[(x1+2)/2][(z1)/2] = y1 + 2
+
+       
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1+ 2 , z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1+ 4 , z1, colores[1]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1, colores[1]));
+        scene.add(groupmov);  
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif+ 2 , z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif+ 4 , z1, colores[1]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1, colores[1]));
+        scene.add(groupdifuminado);  
+    }
+  }
+    function ld3z(x1   , y1   ,z1) {//L primera posicion solo barra y esta l lista en 3 posiciones      
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+     
+      if (y1 <= limitesx[(x1)/2][z1/2] || (y1) <= limitesx[(x1)/2][(z1+2)/2]||y1 <= limitesx[(x1)/2][(z1+4)/2] || (y1) <= limitesx[(x1+2)/2][(z1)/2]) {//(y+2) por diferencia de alturas de la figura
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 2, colores[1]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 4, colores[1]));
+        groupquieto.add(crearcubo3(x1+2 , y1 , z1, colores[1]));
+        scene.add(groupquieto);
+        limitesx[(x1)/2][z1/2] = y1 + 2
+        limitesx[(x1)/2][(z1+2)/2] = y1 + 2
+        limitesx[(x1)/2][(z1+4)/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1)/2] = y1 + 2       
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 2, colores[1]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 4, colores[1]));
+        groupmov.add(crearcubo3(x1+2 , y1 , z1, colores[1]));
+        scene.add(groupmov);
+        valor_dif=mayor4(limitesx[(x1)/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[(x1)/2][(z1+4)/2],limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[1]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+ 2, colores[1]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+ 4, colores[1]));
+       groupdifuminado.add(crearcubo3dif(x1+2 , valor_dif , z1, colores[1]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function t(x1   , y1   ,z1 ,fuera ) {
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 4, z1, colores[2]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        scene.add(groupsiguiente)
+
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 2)/2][z1/2]) {//tomar en cuenta la forma de la parte inferior
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 6//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        scene.add(groupmov)
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2]-2)
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 4, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[2]));
+        scene.add(groupdifuminado)
+    }
+  }
+    }
+    function td1(x1   , y1   ,z1 ) {//listo 2 giros
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 1) <= limitesx[x1/2][z1/2] || (y1 + 1) <= limitesx[(x1 + 4)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[2]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[2]));
+        scene.add(groupmov);
+        valor_dif=mayor3(limitesx[(x1)/2][z1/2]-2,limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2]-2)
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2,valor_dif + 2, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4,valor_dif + 2, z1, colores[2]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function td1z(x1   , y1   ,z1) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 ) <= limitesx[(x1)/2][(z1+2)/2]||y1 <= limitesx[x1/2][(z1+4)/2] || (y1 ) <= limitesx[(x1 + 2)/2][(z1+2)/2]) {//tomar en cuenta la forma de la parte inferior
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+2, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+4, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+2, colores[2]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1+2)/2] = y1 + 2
+
+        limitesx[x1/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[x1 /2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 , z1+2, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 , z1+4, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+2, colores[2]));
+        scene.add(groupmov);
+        valor_dif=mayor4(limitesx[(x1)/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[(x1)/2][(z1+4)/2],limitesx[(x1+2)/2][(z1+2)/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+2, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+4, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+2, colores[2]));
+        scene.add(groupdifuminado);
+    }
+  }
+    
+    function td2(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[2]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[2]));
+        scene.add(groupmov);
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2]-2,limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 4, z1, colores[2]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function td3(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1) <= limitesx[(x1 + 2)/2][z1/2] || (y1) <= limitesx[(x1 + 4)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[2]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 2
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[2]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[2]));
+        scene.add(groupmov);
+        valor_dif=mayor3(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4,  valor_dif, z1, colores[2]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[2]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function gus(x1   , y1   ,z1 ,fuera ) {//listo 2 giros
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1, z1, colores[3]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[3]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[3]));
+        scene.add(groupsiguiente)
+
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 2)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[3]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[3]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[3]));
+        scene.add(groupmov)   
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2]-2)
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 4, z1, colores[3]));
+        scene.add(groupdifuminado)  
+    }
+  }
+    }
+    function gusd1(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1) <= limitesx[(x1 + 4)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[3]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 2
+        elimina(x1/2,z1/2,2);
+        recuperar()
+
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[3]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[3]));
+        scene.add(groupmov);
+valor_dif=mayor3(limitesx[(x1)/2][z1/2]-2,limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif, z1, colores[3]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function gusd1z(x1   , y1   ,z1) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 ) <= limitesx[(x1 + 2)/2][z1/2]||y1 <= limitesx[(x1+2)/2][(z1+2)/2] || (y1 ) <= limitesx[(x1 + 2)/2][(z1+4)/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 2, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[3]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1)/2][(z1+2)/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[3]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 2, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[3]));
+        scene.add(groupmov);
+        valor_dif=mayor4(limitesx[(x1)/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[(x1+2)/2][(z1+2)/2],limitesx[(x1+2)/2][(z1+4)/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1,  valor_dif , z1+ 2, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+ 2, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+ 4, colores[3]));
+        scene.add(groupdifuminado);
+      }
+    }
+    
+     function gusd2z(x1   , y1   ,z1 ) {    
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[3]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[3]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 6//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[3]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[3]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[3]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[3]));
+        scene.add(groupmov)
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2]-2,limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif + 2,z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1,  valor_dif + 2, z1, colores[3]));
+       groupdifuminado.add(crearcubo3dif(x1,  valor_dif + 4, z1, colores[3]));
+        scene.add(groupdifuminado)
+    }
+  }
+     function gusd3z(x1   , y1   ,z1 ) {      
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 ) <= limitesx[x1/2][(z1+2)/2]||y1 <= limitesx[(x1 + 2)/2][(z1+2)/2]|| (y1 ) <= limitesx[x1/2][(z1+4)/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[3]));//
+        groupquieto.add(crearcubo3(x1 + 2, y1,z1+2, colores[3]));//
+        groupquieto.add(crearcubo3(x1, y1 , z1+2, colores[3]));//
+        groupquieto.add(crearcubo3(x1, y1, z1+4, colores[3]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+
+        limitesx[x1/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[x1/2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[3]));//
+        groupmov.add(crearcubo3(x1 + 2, y1,z1+2, colores[3]));//
+        groupmov.add(crearcubo3(x1, y1 , z1+2, colores[3]));//
+        groupmov.add(crearcubo3(x1, y1, z1+4, colores[3]));
+        scene.add(groupmov) 
+        valor_dif=mayor4(limitesx[(x1)/2][(z1+2)/2],limitesx[(x1)/2][(z1+4)/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+2)/2][(z1+2)/2])   
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[3]));//
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif,z1+2, colores[3]));//
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+2, colores[3]));//
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1+4, colores[3]));
+        scene.add(groupdifuminado) 
+    }
+  }
+    
+    function cua(x1   , y1   ,z1 ,fuera ) {//listo
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1, z1, colores[4]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[4]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1, z1, colores[4]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[4]));
+        scene.add(groupsiguiente)    
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 >20) {//para que no sobrepase los limites del tablero
+        z1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1) <= limitesx[(x1 + 2)/2][z1/2]||y1 <= limitesx[x1/2][(z1+2)/2] || (y1) <= limitesx[(x1 + 2)/2][(z1+2)/2]) {//tomar en cuenta la parte inferior
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[4]));//
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[4]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[4]));//
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[4]));
+
+        groupquieto.add(crearcubo3(x1, y1, z1+2, colores[4]));//
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1+2, colores[4]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1+2, colores[4]));//
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1+2, colores[4]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+
+        limitesx[x1/2][(z1+2)/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1+2)/2] = y1 + 4
+        elimina(x1/2,z1/2,2); 
+        recuperar()
+
+      }else{
+      groupmov.clear()
+       groupmov.add(crearcubo3(x1, y1, z1, colores[4]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[4]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[4]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[4]));
+
+        groupmov.add(crearcubo3(x1, y1, z1+2, colores[4]));
+        groupmov.add(crearcubo3(x1, y1+2 , z1+ 2, colores[4]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1+2, colores[4]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1+2, colores[4]));
+        scene.add(groupmov)  
+        valor_dif=mayor4(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1)/2][(z1+2)/2],limitesx[(x1+2)/2][(z1+2)/2])
+       groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[4]));
+
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1+2, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif +2 , z1+ 2, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1+2, colores[4]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1+2, colores[4]));
+        scene.add(groupdifuminado)  
+    }
+  }
+    }
+    function l2(x1   , y1   ,z1 ,fuera ) {
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1, y1 + 4, z1, colores[5]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[5]));
+        scene.add(groupsiguiente)
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if ((y1 + 4) <= limitesx[x1/2][z1/2] || y1 <= limitesx[(x1 + 2)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1,z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[5]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 6//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1,z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[5]));
+        scene.add(groupmov)
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2]-2,limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif + 4, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif,z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 4, z1, colores[5]));
+        scene.add(groupdifuminado)
+    }
+  }
+    }
+    function l2d1(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1) <= limitesx[x1/2][z1/2] || (y1) <= limitesx[(x1 + 4)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1,z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 4, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[5]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1,z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 4, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[5]));
+        scene.add(groupmov)
+        valor_dif=mayor3(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif,z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4, valor_dif + 2, z1, colores[5]));
+        scene.add(groupdifuminado)
+      }
+    }
+    function l2d1z(x1   , y1   ,z1 ) {    
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if ((y1 ) <= limitesx[x1/2][(z1+4)/2] || y1 <= limitesx[(x1+2 )/2][(z1+4)/2]||(y1 ) <= limitesx[(x1+2)/2][(z1+2)/2] || y1 <= limitesx[(x1+2 )/2][(z1)/2]) {
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 4, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[5]));
+        scene.add(groupquieto)
+        limitesx[x1/2][(z1+4)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1+4)/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1 , z1+ 4, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[5]));
+        scene.add(groupmov)
+        valor_dif=mayor4(limitesx[(x1)/2][(z1+4)/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+2)/2][(z1+2)/2],limitesx[(x1+2)/2][(z1+4)/2])
+
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif , z1+ 4, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+ 2, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif , z1+ 4, colores[5]));
+        scene.add(groupdifuminado)
+    }
+  }
+    
+    function l2d2(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 6//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        scene.add(groupmov)
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif + 4, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[5]));
+        scene.add(groupdifuminado)
+    }
+  }
+    function l2d3(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 4)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[5]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1, y1, z1, colores[5]));
+        scene.add(groupmov)
+        valor_dif=mayor3(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2]-2,limitesx[(x1+4)/2][z1/2]-2)
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 4,valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[5]));
+        scene.add(groupdifuminado)
+    }
+  }
+    function l2d2z(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || y1 <= limitesx[(x1 + 2)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[5]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,3);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[5]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[5]));
+        scene.add(groupmov);
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2],limitesx[(x1+2)/2][z1/2])
+       groupdifuminado.clear()
+     groupdifuminado.add(crearcubo3dif(x1, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2, z1, colores[5]));
+       groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 4, z1, colores[5]));
+        scene.add(groupdifuminado);
+    }
+  }
+     function l2d3z(x1   , y1   ,z1) {//L primera posicion solo barra y esta l lista en 3 posiciones      
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+     
+      if (y1 <= limitesx[(x1+2)/2][z1/2] || (y1) <= limitesx[(x1+2)/2][(z1+2)/2]||y1 <= limitesx[(x1+2)/2][(z1+4)/2] || (y1) <= limitesx[(x1)/2][(z1)/2]) {//(y+2) por diferencia de alturas de la figura
+        groupquieto.add(crearcubo3(x1+2, y1, z1, colores[5]));
+        groupquieto.add(crearcubo3(x1+2, y1 , z1+ 2, colores[5]));
+        groupquieto.add(crearcubo3(x1+2, y1 , z1+ 4, colores[5]));
+        groupquieto.add(crearcubo3(x1 , y1 , z1, colores[5]));
+        scene.add(groupquieto);
+        limitesx[(x1+2)/2][z1/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1+2)/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1+4)/2] = y1 + 2
+        limitesx[(x1)/2][(z1)/2] = y1 + 2       
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1+2, y1, z1, colores[5]));
+        groupmov.add(crearcubo3(x1+2, y1 , z1+ 2, colores[5]));
+        groupmov.add(crearcubo3(x1+2, y1 , z1+ 4, colores[5]));
+        groupmov.add(crearcubo3(x1 , y1 , z1, colores[5]));
+        scene.add(groupmov);
+        valor_dif=mayor4( limitesx[(x1)/2][(z1)/2], limitesx[(x1+2)/2][(z1+2)/2], limitesx[(x1+2)/2][(z1+4)/2], limitesx[(x1+2)/2][(z1)/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1+2, valor_dif, z1, colores[5]));
+        groupdifuminado.add(crearcubo3dif(x1+2, valor_dif , z1+ 2, colores[5]));
+        groupdifuminado.add(crearcubo3dif(x1+2, valor_dif , z1+ 4, colores[5]));
+        groupdifuminado.add(crearcubo3dif(x1 , valor_dif , z1, colores[5]));
+        scene.add(groupdifuminado);
+    }
+  }
+    function gus2(x1   , y1   ,z1 ,fuera ) {
+      if(fuera==1){
+        groupsiguiente.add(crearcubo3(x1 + 2, y1, z1, colores[6]));
+        groupsiguiente.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[6]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 2, z1, colores[6]));
+        groupsiguiente.add(crearcubo3(x1, y1 + 4, z1, colores[6]));
+        scene.add(groupsiguiente)
+
+      }else{
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[x1/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[6]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1, y1 + 4, z1, colores[6]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 6//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[6]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[6]));
+        groupmov.add(crearcubo3(x1, y1 + 4, z1, colores[6]));
+        scene.add(groupmov)
+        valor_dif=mayor2(limitesx[(x1)/2][z1/2]-2,limitesx[(x1 + 2)/2][z1/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2, valor_dif + 2,z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif + 2, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1, valor_dif + 4, z1, colores[6]));
+        scene.add(groupdifuminado)
+    }
+  }
+    }
+    function gus2d1(x1   , y1   ,z1 ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 18) {//para que no sobrepase los limites del tablero
+        x1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1) <= limitesx[(x1 + 2)/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 4)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[6]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 4
+        limitesx[(x1 + 4)/2][z1/2]= y1 + 4
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2,z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 4, y1 + 2, z1, colores[6]));
+        scene.add(groupmov)
+        valor_dif=mayor3(limitesx[x1/2][z1/2],limitesx[(x1+2)/2][z1/2],limitesx[(x1+4)/2][z1/2]-2)
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif + 2,z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 4,  valor_dif + 2, z1, colores[6]));
+        scene.add(groupdifuminado)
+    }
+  }
+    function gus2d1z(x1   , y1   ,z1) {      
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[(x1 + 2)/2][z1/2] || (y1 ) <= limitesx[x1/2][(z1+2)/2]||y1 <= limitesx[(x1 + 2)/2][(z1+2)/2]|| (y1 ) <= limitesx[x1/2][(z1+4)/2]) {
+        groupquieto.add(crearcubo3(x1 + 2, y1, z1, colores[6]));//
+        groupquieto.add(crearcubo3(x1 + 2, y1,z1+2, colores[6]));//
+        groupquieto.add(crearcubo3(x1, y1 , z1+2, colores[6]));//
+        groupquieto.add(crearcubo3(x1, y1, z1+4, colores[6]));
+        scene.add(groupquieto)
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 2
+
+        limitesx[x1/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[x1/2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1 + 2, y1, z1, colores[6]));//
+        groupmov.add(crearcubo3(x1 + 2, y1,z1+2, colores[6]));//
+        groupmov.add(crearcubo3(x1, y1 , z1+2, colores[6]));//
+        groupmov.add(crearcubo3(x1, y1, z1+4, colores[6]));
+        scene.add(groupmov)  
+        valor_dif=mayor4(limitesx[(x1+2)/2][z1/2],limitesx[(x1+2)/2][(z1+2)/2],limitesx[x1/2][(z1+2)/2],limitesx[(x1)/2][(z1+4)/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif, z1, colores[6]));//
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif,z1+2, colores[6]));//
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif , z1+2, colores[6]));//
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1+4, colores[6]));
+        scene.add(groupdifuminado) 
+    }
+  }
+     function gus2d2z(x1   , y1   ,z1 ) {//listo 2 giros
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 + 2) <= limitesx[(x1 + 2)/2][z1/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1, y1 + 2, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[6]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 4//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][z1/2] = y1 + 6
+        elimina(x1/2,z1/2,2);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupmov.add(crearcubo3(x1, y1 + 2, z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 2, z1, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 + 4, z1, colores[6]));
+        scene.add(groupmov);
+        valor_dif=mayor2(limitesx[(x1 )/2][z1/2],limitesx[(x1 + 2)/2][z1/2]-2)
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif + 2, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif + 2, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif + 4, z1, colores[6]));
+        scene.add(groupdifuminado);
+    }}
+     function gus2d3z(x1   , y1   ,z1  ) {
+      if (x1 < limiteizq) {//para que no sobrepase los limites del tablero
+        x1 = limiteizq
+      }
+      if (x1 > 20) {//para que no sobrepase los limites del tablero
+        x1 = 20
+      }
+      if (z1 > 18) {//para que no sobrepase los limites del tablero
+        z1 = 18
+      }
+      if (y1 <= limitesx[x1/2][z1/2] || (y1 ) <= limitesx[(x1)/2][(z1+2)/2]||y1 <= limitesx[(x1+2)/2][(z1+2)/2] || (y1 ) <= limitesx[(x1+2)/2][(z1+4)/2]) {
+        groupquieto.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupquieto.add(crearcubo3(x1, y1 , z1+ 2, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[6]));
+        groupquieto.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[6]));
+        scene.add(groupquieto);
+        limitesx[x1/2][z1/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1)/2][(z1+2)/2] = y1 + 2
+        limitesx[(x1+2)/2][(z1+2)/2] = y1 + 2//tomar en cuenta la parte superior de la figura
+        limitesx[(x1 + 2)/2][(z1+4)/2] = y1 + 2
+        elimina(x1/2,z1/2,1);
+        recuperar()
+      }else{
+      groupmov.clear()
+      groupmov.add(crearcubo3(x1, y1, z1, colores[6]));
+        groupmov.add(crearcubo3(x1, y1 , z1+ 2, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 2, colores[6]));
+        groupmov.add(crearcubo3(x1 + 2, y1 , z1+ 4, colores[6]));
+        scene.add(groupmov);
+        valor_dif=mayor4( limitesx[(x1)/2][(z1)/2], limitesx[(x1)/2][(z1+2)/2], limitesx[(x1 + 2)/2][(z1+2)/2], limitesx[(x1 + 2)/2][(z1+4)/2])
+        groupdifuminado.clear()
+      groupdifuminado.add(crearcubo3dif(x1,  valor_dif, z1, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1,  valor_dif , z1+ 2, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif , z1+ 2, colores[6]));
+        groupdifuminado.add(crearcubo3dif(x1 + 2,  valor_dif , z1+ 4, colores[6]));
+        scene.add(groupdifuminado);
+    } 
+  }
+    function crearcubo3(x   , y   , z   , color   ) {
+      const geometry = new THREE.BoxGeometry(2,2,2);
+      const material = new THREE.MeshPhongMaterial({ color:  color});
+      const material2 = new THREE.MeshPhongMaterial({ color:  0x000000 });
+      const cil = new THREE.Mesh(geometry, material);
+      cil.position.set(x, y, z)
+      cil.userData['draggable'] = true
+      cil.userData['name'] = 'casilla'
+      return cil
+    }
+    function crearcubo3dif(x   , y   , z   , color   ) {
+      const geometry = new THREE.BoxGeometry(2,2,2);
+      const material = new THREE.MeshPhongMaterial({ color:  color });
+      const cil = new THREE.Mesh(geometry, material);
+      cil.material.transparent = true
+      cil.material.opacity = .4
+      cil.position.set(x, y, z)
+      cil.userData['draggable'] = true
+      cil.userData['name'] = 'casilladif'
+      return cil
+    }
+    document.addEventListener('keydown', (event) => {    
+      if(event.keyCode==13){
+        if(comienza==false){
+        comienza=true
+        juego.play()
+        newgame.clear()
+        }else{
+          comienza=false
+          juego.stop()
+        }
+      }  
+      if(comienza==true){
+      console.log("pulsada",event.keyCode)
+      if ( event.keyCode == 90) {//para aumentar su velocidad      
+        velocidad = 1
+        sound.play();
+        puntos++
+        puntaje(puntos)
+        
+      }
+      if(event.keyCode==39){
+        contadorx=(contadorx+1)
+        contadorz=(contadorz+1)
+        if(contadorx==180){       
+        signox*=-1
+        contadorx=0
+        }
+          pos_cam1=pos_cam1+signox*1.1    
+        if(contadorz==180){
+          signoz*=-1
+          contadorz=0
+        }
+        pos_cam2=pos_cam2+signoz*1.1 
+        camera.position.set(pos_cam1,0,pos_cam2);
+      }
+      /*if(event.keyCode==37){
+        contadorx=(contadorx+1)
+        contadorz=(contadorz+1)
+        if(contadorx==180){       
+        signox2*=-1
+        contadorx=0
+        }
+          pos_cam1=pos_cam1+signox2*1        
+        if(contadorz==180){
+          signoz*=-1
+          contadorz=0
+        }
+        pos_cam2=pos_cam2+signoz*1
+        camera.position.set(pos_cam1,0,pos_cam2);
+      }*/
+      if ( event.keyCode == 65) {//para rotar la figura
+        console.log("tecla ",event.keyCode)
+        if(estado==opcion.SROTAR){
+          estado=opcion.DERECHA
+        }else
+        if(estado==opcion.DERECHA){
+        estado=opcion.DERECHA2
+        }else
+        if(estado==opcion.DERECHA2){
+          estado=opcion.DERECHA3
+        }else
+        if(estado==opcion.DERECHA3){
+          estado=opcion.SROTAR
+        }else{
+          estado=opcion.SROTAR
+        }
+      }
+      if(event.keyCode==83){
+        if(estado==opcion.SROTAR){
+          estado=opcion.ATRAS
+        }else 
+        if(estado==opcion.ATRAS){
+        estado=opcion.ATRAS2
+        }else
+        if(estado==opcion.ATRAS2){
+          estado=opcion.ATRAS3
+        }else
+        if(estado==opcion.ATRAS3){
+          estado=opcion.SROTAR
+        }else{
+          estado=opcion.ATRAS
+        }
+      }                      
+        if ( event.keyCode == 100) { //para moverla a la izq y a la der
+          if(x1>0&&y1>limitesx[(x1-2)/2][z1/2])//para que no se crucen las figuras
+          x1-=2
+        }
+        if ( event.keyCode == 102) {//102
+          if(x1<22&&y1>limitesx[(x1+2)/2][z1/2])
+          x1+=2
+        }      
+       if (event.keyCode== 104) {
+          if(z1>0&&y1>limitesx[(x1)/2][(z1-2)/2])
+          z1-=2
+        }
+        if (event.keyCode == 98) {
+          if(z1<=20&&y1>limitesx[(x1)/2][(z1+2)/2])
+          z1+=2
+        }
+    }}, false);
+
+    function recuperar() {   
+      desaparece.stop()
+      if(y1<=23){        //al caer termino muy arriba
+      estado=opcion.SROTAR
+      y1 = altura//misma altura para las figuras 
+      orden=almacenafig
+      almacenafig=getRandomInt(7)   //elige alguna figura  
+      x1=getRandomInt(20)
+      if(x1%2!=0){//solo numeros pares
+        x1+=1
+      }
+      z1=getRandomInt(20)
+      if(z1%2!=0){
+        z1+=1
+      }    
+     }else{
+      juego.stop()
+      alert ("Has perdido ")
+     }
+    }
+     function dibuja_sig(almacenafig ){
+      switch (almacenafig) {
+        case 0 :
+          groupsiguiente.clear();
+         barra(-30,0,0,1); 
+          break;
+        case 1: 
+          groupsiguiente.clear()
+          l(-30,0,0,1);
+          break;
+        case 2 :
+          groupsiguiente.clear()
+          t(-30,0,0,1);
+          break;
+          case 3: 
+            groupsiguiente.clear()
+            gus(-30,0,0,1);
+          break;      
+          case 4:
+            groupsiguiente.clear()
+            cua(-30,0,0,1);
+          break;      
+          case 5: 
+            groupsiguiente.clear()
+            l2(-30,0,0,1);
+          break;      
+          case 6 :
+            groupsiguiente.clear()
+            gus2(-30,0,0,1);
+          break;      
+        default :
+          } 
+     }
+     function mayor2(m,n){
+      var res
+      if(m>n){
+        res=m
+      }else{
+        res=n
+      }
+      return res
+     }
+     function mayor3(m,n,o){
+      var res,mayor
+      if(m>n){
+        res=m
+      }else{
+        res=n
+      }
+      if(res>o){
+        mayor=res
+      }else{
+        mayor=o
+      }
+      return mayor
+     }
+     function mayor4(m,n,o,p){
+      var res,mayor, mas
+      if(m>n){
+        res=m
+      }else{
+        res=n
+      }
+      if(res>o){
+        mayor=res
+      }else{
+        mayor=o
+      }
+      if(mayor>p){
+        mas=mayor
+      }else{
+        mas=p
+      }
+      return mas
+     }
+     function elimina(x ,z ,num ){//solo elimina un plano a la vez
+      while(num>0){
+      var aux=limitesx[x][z], decision=1
+      for(let i=0;i<12;i++){
+        for(let j=0;j<12;j++){
+          if(aux>limitesx[i][j])
+          decision=0
+        }
+      }
+      if(decision==1){
+        puntos+=10
+        linea++
+        fila(linea)
+        if(linea%5==0){
+          velocidad--
+          auxvel=velocidad
+          nivel++
+          level(nivel)
+        }
+        desaparece.play()
+        for(let i=tam-1;i>=0;i--){      
+            if(groupquieto.children[i].position.y==(aux-2))//todas las figras en esa posicion deben borrarse
+           groupquieto.children[i].position.setX(x1+2)      
+        }
+        var tam=groupquieto.children.length
+        for(let i=tam-1;i>=0;i--){      
+            if(groupquieto.children[i].position.y==(aux-2))//todas las figras en esa posicion deben borrarse
+            groupquieto.remove(groupquieto.children[i])     
+        }
+        var tam=groupquieto.children.length
+        for(let i=tam-1;i>=0;i--){      
+          if(groupquieto.children[i].position.y > (aux))//figuras arriba de donde se eliminó deben caer
+          groupquieto.children[i].position.setY(aux-2)        
+      }
+      for(let i=0;i<12;i++){
+        for(let j=0;j<12;j++){//los limites aumentan 
+        limitesx[i][j]-=2
+        }
+      }
+      }
+      num--;
+    }
+     }
+    document.addEventListener('keyup', (event) => {
+      if(comienza==true){
+      if (event.keyCode == 90) {
+        velocidad = auxvel
+        sound.stop();
+      }
+    }
+    }, false);
+    var orden = 4
+    function animate() {          
+      pausa.rotateY(-Math.PI/180)
+      de_nuevo.rotateY(Math.PI/180)
+      if(comienza==true){
+      dibuja_sig(almacenafig)    
+      controlvel = (controlvel + 1) % velocidad
+      if (controlvel == 0) {
+        y1 = (y1 - sig1)
+      }
+      if (orden == 0) {//verde bien  
+          if ((estado==opcion.SROTAR)) {
+            barra(x1, y1,z1,0)                
+          }else
+          if ((estado== opcion.DERECHA)) {   //rotacion       
+              barrad1(x1, y1,z1)       
+          }else
+          if ((estado==opcion.ATRAS)) {   //rotacion       
+            barrad1z(x1, y1,z1)       
+        }else
+        if(estado==opcion.DERECHA2){
+          barra(x1,y1,z1)
+        }else
+        if(estado==opcion.DERECHA3){
+          barrad1(x1,y1,z1)
+        }else
+        if(estado==opcion.ATRAS2){
+          barra(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS3){
+          barrad1z(x1, y1,z1)
+        }
+      }else
+      if (orden == 1) {//azul bien
+        if ((estado==opcion.SROTAR)) {
+          l(x1, y1,z1,0)              
+        }else
+        if ((estado== opcion.DERECHA)) {   //rotacion       
+            ld1(x1, y1,z1)       
+        }else
+        if ((estado==opcion.ATRAS)) {   //rotacion       
+          ld1z(x1, y1,z1)       
+      }else
+        if(estado==opcion.DERECHA2){
+          ld2(x1,y1,z1)
+        }else
+        if(estado==opcion.DERECHA3){
+          ld3(x1,y1,z1)
+        }else
+        if(estado==opcion.ATRAS2){
+          ld2z(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS3){
+          ld3z(x1, y1,z1)
+        }
+      }else
+      if (orden == 2) {//amarillo bien
+        if ((estado==opcion.SROTAR)) {
+          t(x1, y1,z1,0)              
+        }else
+        if ((estado== opcion.DERECHA)) {   //rotacion       
+            td1(x1, y1,z1)       
+        }else
+        if ((estado==opcion.ATRAS)) {   //rotacion       
+          td1z(x1, y1,z1)       
+      }else
+        if(estado==opcion.DERECHA2){
+          td2(x1,y1,z1)
+        }else
+        if(estado==opcion.DERECHA3){
+          td3(x1,y1,z1)
+        }else
+        if(estado==opcion.ATRAS2){
+          t(x1, y1,z1,0)
+        }else
+        if(estado==opcion.ATRAS3){
+          td1z(x1, y1,z1)
+        }
+      }else
+      if (orden == 3) {
+        if ((estado==opcion.SROTAR)) {
+          gus(x1, y1,z1,0)
+        }else
+        if ((estado== opcion.DERECHA)) {   //rotacion       
+            gusd1(x1, y1,z1)       
+        }else
+        if ((estado==opcion.ATRAS)) {   //rotacion       
+          gusd1z(x1, y1,z1)       
+      }else
+        if(estado==opcion.DERECHA2){
+          gus(x1, y1,z1,0)  
+        }else
+        if(estado==opcion.DERECHA3){
+          gusd1(x1, y1,z1) 
+        }else
+        if(estado==opcion.ATRAS2){
+          gusd2z(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS3){
+          gusd3z(x1, y1,z1)
+        }
+      }else
+      if (orden == 4) {//listo        
+          cua(x1, y1,z1,0)
+      }else
+      if (orden == 5) {
+        if ((estado==opcion.SROTAR)) {
+          l2(x1, y1,z1,0)              
+        }else
+        if ((estado== opcion.DERECHA)) {   //rotacion       
+            l2d1(x1, y1,z1)       
+        }else
+        if ((estado==opcion.ATRAS)) {   //rotacion       
+          l2d1z(x1, y1,z1)       
+      }else
+        if(estado==opcion.DERECHA2){
+          l2d2(x1, y1,z1)
+        }else
+        if(estado==opcion.DERECHA3){
+          l2d3(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS2){
+          l2d2z(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS3){
+          l2d3z(x1, y1,z1)
+        }
+      }else
+      if (orden == 6) {
+        if ((estado==opcion.SROTAR)) {
+          gus2(x1, y1,z1,0)              
+        }else
+        if ((estado== opcion.DERECHA)) {   //rotacion       
+            gus2d1(x1, y1,z1)       
+        }else
+        if ((estado==opcion.ATRAS)) {   //rotacion       
+          gus2d1z(x1, y1,z1)       
+      }else
+        if(estado==opcion.DERECHA2){
+          gus2(x1, y1,z1,0)
+        }else
+        if(estado==opcion.DERECHA3){
+          gus2d1(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS2){
+          gus2d2z(x1, y1,z1)
+        }else
+        if(estado==opcion.ATRAS3){
+          gus2d3z(x1, y1,z1)
+        }      
+      }
+    }
+    requestAnimationFrame(animate)
+      controls.update();
+      renderer.render(scene, camera)
+    }    
+    animate()  
+  
+     const plano = new THREE.GridHelper(24, 12);//fondo
+     plano.position.set(11,-11,-1)
+     plano.rotateX(90*Math.PI/180)
+     scene.add(plano)
+
+     const plano2 = new THREE.GridHelper(24, 12);
+     plano2.position.set(11,11,-1)
+     plano2.rotateX(90*Math.PI/180)
+     scene.add(plano2)
+     
+     const plano3 = new THREE.GridHelper(24, 12);//izq
+     plano3.position.set(-1,-11,11)
+     plano3.rotateZ(90*Math.PI/180)
+     scene.add(plano3)
+
+     const plano4 = new THREE.GridHelper(24, 12);
+     plano4.position.set(-1,11,11)
+     plano4.rotateZ(90*Math.PI/180)
+     scene.add(plano4)
+
+   /*  const plano5 = new THREE.GridHelper(24, 12);//frente
+     plano5.position.set(10,-11,21)
+     plano5.rotateX(90*Math.PI/180)
+     scene.add(plano5)
+     
+     const plano6 = new THREE.GridHelper(24, 12);
+     plano6.position.set(10,10,21)
+     plano6.rotateX(90*Math.PI/180)
+     scene.add(plano6)
+     
+     const plano7 = new THREE.GridHelper(24, 12);//der
+     plano7.position.set(21,-11,10)
+     plano7.rotateZ(90*Math.PI/180)
+     scene.add(plano7)
+
+     const plano8 = new THREE.GridHelper(24, 12);
+     plano8.position.set(21,10,10)
+     plano8.rotateZ(90*Math.PI/180)
+     scene.add(plano8)*/
+
+     const plano9 = new THREE.GridHelper(24, 12);
+     plano9.position.set(11,-23,11)  
+     plano9.fog = new THREE.Fog( 0xcccccc, 10, 15 );
+     scene.add(plano9)
+     const axesHelper = new THREE.AxesHelper(25 );//para mostrar los 3 ejes
+     //scene.add( axesHelper ); 
+
+      const g = new THREE.BoxGeometry(24,1,24);
+      const m = new THREE.MeshPhongMaterial({ color:  0x000000 });
+      const c = new THREE.Mesh(g, m);
+      c.position.set(11, -23.5, 11)
+      scene.add(c)
+
+     const raycaster = new THREE.Raycaster();
+     const pointer = new THREE.Vector2();
+
+     window.addEventListener('mousedown', detectarClick)
+
+     function detectarClick(event) {
+      pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = - (event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera)
+      const intersects = raycaster.intersectObjects(scene.children);
+
+      for (let i = 0; i < intersects.length; i++) {
+        controls.update()       
+        if (intersects[i].object.userData['draggable'] == true&&intersects[i].object.userData['name'] == 'nuevo_juego') {
+          comienza=true;
+          newgame.clear()
+          juego.play()
+          scene.add(pausa)
+          scene.add(de_nuevo)
+        }else if (intersects[i].object.userData['draggable'] == true&&intersects[i].object.userData['name'] == 'pausa') {
+          if(play_pausa==option.PLAY){
+            comienza=false
+            play_pausa=option.PAUSA
+            juego.stop()
+          }else
+          if(play_pausa==option.PAUSA){
+            comienza=true
+            play_pausa=option.PLAY
+            juego.play()
+          }      
+        }else if(intersects[i].object.userData['draggable'] == true&&intersects[i].object.userData['name'] == 'de_nuevo'){
+          window.location.reload()
+      }
+    } 
+  }                       
+            </script>
+        </body>
+</html>
